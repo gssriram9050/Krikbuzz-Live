@@ -52,18 +52,24 @@ Krikbuzz Live is an edge-native cricket match centre running on a single Cloudfl
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    Browser["Browser Client (React SPA)"] -->|"HTTPS /api/*"| Worker["Cloudflare Worker (Hono)"]
-    Browser <-->|"WSS /ws?matchId=&since="| Worker
-    Worker -->|"Stub & Upgrade"| DO["MatchRoom Durable Object"]
-    Worker -->|"Auth, Predictions, Chat, Ask SQL"| D1[("Cloudflare D1")]
-    DO -->|"Persist Balls, Score Overs, Chat"| D1
-    Worker -->|"Moderation & Ask Phrasing"| AI["Workers AI"]
-    DO -.->|"ctx.waitUntil Async Commentary"| AI
+```text
++-------------------+      HTTPS /api/*      +------------------------+
+|  Browser Client   | ---------------------> |   Cloudflare Worker    |
+|   (React SPA)     | <====================> |         (Hono)         |
++-------------------+   WSS /ws?matchId=...  +-----------+------------+
+                                                         |
+                         +-------------------------------+-------------------------------+
+                         |                               |                               |
+                         v                               v                               v
+             +-----------------------+       +-----------------------+       +-----------------------+
+             |  MatchRoom Durable    | ----> |     Cloudflare D1     |       |      Workers AI       |
+             |  Object (3s Alarm)    |       |       (SQLite)        | < - - | (llama-3.1-8b-fast)   |
+             +-----------------------+       +-----------------------+       +-----------------------+
+                         |                                                               ^
+                         + - - - - - - - - ctx.waitUntil(AI commentary) - - - - - - - - -+
 ```
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for sequence diagrams, database schema details, and scaling trade-offs.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for sequence flows, database schema details, and scaling trade-offs.
 
 ---
 
@@ -195,9 +201,3 @@ npm run test:unit     # Pure unit tests (cricket math, scoring, locks, moderatio
 npm run test:contract # HTTP API contract tests (supports BASE_URL=...)
 npm run test:ws       # 50-client concurrent WebSocket fan-out & reconnect replay test
 ```
-
----
-
-## AI Usage Log
-
-This project was developed with Antigravity (Gemini) for code scaffolding, review, and iterative testing; all backend routes, D1 queries, WebSocket replay invariants, and frontend behaviors were verified directly against local and deployed Cloudflare Workers runs. At runtime, Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`) powers asynchronous single-ball commentary, chat moderation, and SQL-grounded Q&A phrasing, paired with deterministic fallbacks and explicit out-of-scope refusals.
