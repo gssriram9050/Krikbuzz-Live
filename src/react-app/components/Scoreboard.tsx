@@ -61,9 +61,15 @@ export function Scoreboard({ match, balls, socketStatus, loading }: ScoreboardPr
 		newestBall && newestBall.innings === match.innings
 			? newestBall.over_num
 			: Math.floor(match.legal_balls / 6);
-	const thisOverBalls = balls
-		.filter((b) => b.innings === match.innings && b.over_num === currentOverNum)
-		.sort((a, b) => a.seq - b.seq);
+	// Walk newest-first and stop at the innings/over boundary so prior demo-loop cycles never leak in.
+	const thisOverBalls: Ball[] = [];
+	for (let i = 0; i < balls.length; i++) {
+		const b = balls[i];
+		if (b.innings !== match.innings || b.over_num !== currentOverNum) break;
+		if (i > 0 && b.is_legal === 1 && b.ball_in_over === 6) break;
+		thisOverBalls.push(b);
+	}
+	thisOverBalls.reverse();
 	const thisOverRuns = thisOverBalls.reduce((sum, b) => sum + b.runs, 0);
 	const legalInOver = thisOverBalls.filter((b) => b.is_legal === 1).length;
 	const remainingLegalSlots = Math.max(0, 6 - legalInOver);

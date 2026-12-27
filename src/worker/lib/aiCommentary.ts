@@ -14,9 +14,11 @@ function sanitizeCommentary(raw: string): string | null {
 		.replace(/^["'`]+|["'`]+$/g, "")
 		.replace(/\s+/g, " ")
 		.trim();
-	if (!cleaned || cleaned.length < 8) return null;
-	// Keep strictly to one punchy line.
-	const firstSentence = cleaned.match(/^.{1,160}?[.!?](?:\s|$)/)?.[0]?.trim() ?? cleaned;
+	if (!cleaned || cleaned.length < 12) return null;
+	// Require a 2+ char token before punctuation so player initials ("M. Siraj", "G. Maxwell") never truncate the line.
+	const firstSentence =
+		cleaned.match(/^.{12,175}?[a-z0-9]{2,}[.!?](?=\s|$)/i)?.[0]?.trim() ?? cleaned;
+	if (firstSentence.length < 12) return null;
 	return firstSentence.length > 180 ? `${firstSentence.slice(0, 177).trimEnd()}...` : firstSentence;
 }
 
@@ -26,7 +28,10 @@ function sanitizeCommentary(raw: string): string | null {
  * callers cleanly retain the deterministic fallback commentary.
  */
 export async function generateAiBallCommentary(ball: BallRow, ai?: Ai): Promise<string | null> {
-	if (!ai) return null;
+	if (!ai) {
+		console.error("[AI] commentary skipped: missing AI binding");
+		return null;
+	}
 
 	const ballFact = {
 		innings: ball.innings,
@@ -40,7 +45,7 @@ export async function generateAiBallCommentary(ball: BallRow, ai?: Ai): Promise<
 
 	try {
 		const aiPromise = (ai as { run: (model: string, input: unknown) => Promise<unknown> }).run(
-			"@cf/meta/llama-3.1-8b-instruct",
+			"@cf/meta/llama-3.1-8b-instruct-fast",
 			{
 				messages: [
 					{
@@ -58,13 +63,18 @@ export async function generateAiBallCommentary(ball: BallRow, ai?: Ai): Promise<
 		);
 
 		const timeoutPromise = new Promise<never>((_, reject) => {
-			setTimeout(() => reject(new Error("AI commentary timeout")), 2500);
+			setTimeout(() => reject(new Error("AI commentary timeout")), 5000);
 		});
 
 		const raw = await Promise.race([aiPromise, timeoutPromise]);
 		const output = extractResponseText(raw);
-		return sanitizeCommentary(output);
-	} catch {
+		const sanitized = sanitizeCommentary(output);
+		if (!sanitized) {
+			console.error("[AI] commentary unusable output:", JSON.stringify(raw));
+		}
+		return sanitized;
+	} catch (err) {
+		console.error("[AI]", err);
 		return null;
 	}
 }

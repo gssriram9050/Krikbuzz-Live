@@ -45,7 +45,7 @@ export async function moderateChatMessage(text: string, ai?: Ai): Promise<Modera
 
 	try {
 		const aiPromise = (ai as { run: (model: string, input: unknown) => Promise<unknown> }).run(
-			"@cf/meta/llama-3.1-8b-instruct",
+			"@cf/meta/llama-3.1-8b-instruct-fast",
 			{
 				messages: [
 					{
@@ -63,7 +63,7 @@ export async function moderateChatMessage(text: string, ai?: Ai): Promise<Modera
 		);
 
 		const timeoutPromise = new Promise<never>((_, reject) => {
-			setTimeout(() => reject(new Error("AI moderation timeout")), 2500);
+			setTimeout(() => reject(new Error("AI moderation timeout")), 5000);
 		});
 
 		const raw = await Promise.race([aiPromise, timeoutPromise]);
@@ -79,8 +79,8 @@ export async function moderateChatMessage(text: string, ai?: Ai): Promise<Modera
 				return { flagged: true, reason, source: "ai" };
 			}
 		}
-	} catch {
-		// Remote AI may be unavailable in local dev or timed out — rely on keyword filter result.
+	} catch (err) {
+		console.error("[AI]", err);
 	}
 
 	return { flagged: false, reason: null, source: "clean" };

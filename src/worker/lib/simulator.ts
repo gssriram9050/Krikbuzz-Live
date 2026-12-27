@@ -193,7 +193,8 @@ export function generateNextDelivery(match: MatchRow, nextSeq: number): Generate
 	const overNum = Math.floor(legalBalls / 6);
 	const ballInOver = (legalBalls % 6) + 1;
 
-	const strikerSlot = wickets + (legalBalls % 2);
+	// Keep (legalBalls + wickets) parity invariant across wickets so a dismissed batter never immediately reappears.
+	const strikerSlot = wickets + ((legalBalls + wickets) % 2);
 	const batter = pick(battingRoster, Math.min(strikerSlot, battingRoster.length - 1));
 	const bowler = pick(bowlingRoster, overNum);
 

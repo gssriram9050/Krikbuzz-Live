@@ -32,7 +32,7 @@ Real-time T20 cricket scoreboard, ball-by-ball commentary, over predictions, mod
 | Realtime Hub | SQLite-backed Durable Object (`MatchRoom`) + 3s Alarm loop |
 | Database | Cloudflare D1 (`users`, `matches`, `balls`, `predictions`, `chat_messages`) |
 | Auth | Web Crypto API (PBKDF2-SHA256 + HS256 JWT), zero Node-only deps |
-| AI | Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct`) + deterministic fallbacks |
+| AI | Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`) + deterministic fallbacks |
 
 ```mermaid
 flowchart LR
@@ -94,6 +94,6 @@ npm run test:ws       # 50-client concurrent WS latency + reconnect replay test
 | Area | How AI Was Used |
 | :--- | :--- |
 | **Development** | Built and audited iteratively with Antigravity (Gemini), with every API route, D1 query, WebSocket replay invariant, and UI state verified against live Wrangler runs and automated tests. |
-| **Runtime Commentary** | Workers AI (`@cf/meta/llama-3.1-8b-instruct`) generates a 1-line description from a single delivery's JSON in `ctx.waitUntil` (`src/worker/lib/aiCommentary.ts`), keeping deterministic fallback text if AI is slow or unavailable. |
+| **Runtime Commentary** | Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`) generates a 1-line description from a single delivery's JSON in `ctx.waitUntil` (`src/worker/lib/aiCommentary.ts`), keeping deterministic fallback text if AI is slow or unavailable. |
 | **Runtime Moderation** | Workers AI classifies chat text for abuse alongside a fast keyword filter (`src/worker/lib/moderation.ts`) before any message is written to D1. |
 | **Runtime Ask the Match** | D1 computes exact current-innings aggregates and blocks out-of-scope topics first (`src/worker/lib/askMatch.ts`); Workers AI only phrases answers from `SQL_AGGREGATES` JSON, with a deterministic SQL fallback. |

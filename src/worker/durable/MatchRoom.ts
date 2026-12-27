@@ -272,7 +272,7 @@ export class MatchRoom extends DurableObject<WorkerBindings> {
 			};
 			this.broadcastSideEvent(patchEvent);
 		} catch (err) {
-			console.error("Non-blocking AI commentary patch failed:", err);
+			console.error("[AI] Non-blocking commentary patch failed:", err);
 		}
 	}
 

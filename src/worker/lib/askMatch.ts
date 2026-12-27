@@ -301,7 +301,7 @@ function buildDeterministicSqlAnswer(question: string, stats: MatchAggregates): 
 	if (/\b(recent\s*over|last\s*over|this\s*over|current\s*over)/.test(q) && stats.recent_over) {
 		const r = stats.recent_over;
 		return {
-			answer: `Over ${r.over_label} has produced ${r.runs} runs and ${r.wickets} ${r.wickets === 1 ? "wicket" : "wickets"} across ${r.legal_balls} legal balls so far.`,
+			answer: `Over ${r.over_label} has produced ${r.runs} ${r.runs === 1 ? "run" : "runs"} and ${r.wickets} ${r.wickets === 1 ? "wicket" : "wickets"} across ${r.legal_balls} ${r.legal_balls === 1 ? "legal ball" : "legal balls"} so far.`,
 			statsUsed: ["recent_over"],
 		};
 	}
@@ -358,7 +358,7 @@ export async function answerMatchQuestion(
 	if (ai) {
 		try {
 			const aiPromise = (ai as { run: (model: string, input: unknown) => Promise<unknown> }).run(
-				"@cf/meta/llama-3.1-8b-instruct",
+				"@cf/meta/llama-3.1-8b-instruct-fast",
 				{
 					messages: [
 						{
@@ -375,7 +375,7 @@ export async function answerMatchQuestion(
 			);
 
 			const timeoutPromise = new Promise<never>((_, reject) => {
-				setTimeout(() => reject(new Error("AI ask timeout")), 2500);
+				setTimeout(() => reject(new Error("AI ask timeout")), 5000);
 			});
 
 			const raw = await Promise.race([aiPromise, timeoutPromise]);
@@ -388,8 +388,8 @@ export async function answerMatchQuestion(
 					stats_used: grounded ? fallback.statsUsed : [],
 				};
 			}
-		} catch {
-			// Fall back cleanly to exact SQL-computed answer when AI is unavailable locally.
+		} catch (err) {
+			console.error("[AI]", err);
 		}
 	}
 
