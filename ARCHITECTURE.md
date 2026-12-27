@@ -24,7 +24,7 @@ Krikbuzz Live serves the React SPA and handles REST + WebSocket traffic from the
 
 ```text
 +-----------------------------------------------------------------------------+
-|                         Browser Client (React + Tailwind)                   |
+|                        Browser Client (React + Tailwind)                    |
 +-------------------+-----------------------------------+---------------------+
                     | Static SPA                        | HTTPS /api/* & WSS /ws
                     v                                   v
@@ -36,11 +36,11 @@ Krikbuzz Live serves the React SPA and handles REST + WebSocket traffic from the
                  +------------------------------+                 |     |
                  |                                                |     |
                  v                                                v     |
-+---------------------------------+      DB.batch / Reads    +----------+-----+
++---------------------------------+      DB.batch / Reads    +----+-----------+
 |  MatchRoom Durable Object       | -----------------------> | Cloudflare D1  |
 |  - Serialized seq mutex         |                          |   (SQLite)     |
 |  - 3s demo Alarm simulator      | <----------------------- +----------------+
-|  - Buffer-then-flush WS replay  |       Replay / Queries
+|  - Buffer-then-flush WS replay  |       Replay / Queries              |
 |  - Sliding-window chat limit    |                                     |
 +----------------+----------------+                                     |
                  |                                                      |
@@ -49,8 +49,8 @@ Krikbuzz Live serves the React SPA and handles REST + WebSocket traffic from the
                                           v                             v
                                       +---------------------------------------+
                                       |              Workers AI               |
-                                      |   (@cf/meta/llama-3.1-8b-instruct-    |
-                                      |                 fast)                 |
+                                      |  (@cf/meta/llama-3.1-8b-instruct-     |
+                                      |                fast)                  |
                                       +---------------------------------------+
 ```
 
@@ -97,10 +97,10 @@ Defined in [schema.sql](./src/worker/db/schema.sql):
 | **`chat_messages`** | `id` PK, `match_id` FK, `user_id` FK, `user_name`, `text`, `created_at` | Stores only moderation-approved messages (`422` blocks never persist). |
 
 ### Key D1 Indexes
-- `idx_balls_match_seq(match_id, seq)` — fast `since=<seq>` replay and `MAX(seq)` recovery.
-- `idx_balls_match_innings_over(match_id, innings, over_num)` — fast over auto-scoring on the 6th legal ball.
-- `idx_predictions_match_innings_over(match_id, innings, over_num)` & `idx_predictions_match_user(match_id, user_id)` — fast settlement and per-user pick history.
-- `idx_chat_match_created(match_id, created_at)` — chronological recent chat retrieval.
+- `idx_balls_match_seq(match_id, seq)` — Supports `since=<seq>` replay and `MAX(seq)` recovery.
+- `idx_balls_match_innings_over(match_id, innings, over_num)` — Supports over auto-scoring on the 6th legal ball.
+- `idx_predictions_match_innings_over(match_id, innings, over_num)` and `idx_predictions_match_user(match_id, user_id)` — Support over settlement and per-user pick history.
+- `idx_chat_match_created(match_id, created_at)` — Supports chronological recent chat retrieval.
 
 ### `MatchRoom` Durable Object State
 - **Persisted DO Storage:** `matchId` and `nextSeq` (synchronized against `MAX(seq) + 1` in D1 on cold start).

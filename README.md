@@ -46,27 +46,27 @@ Krikbuzz Live is an edge-native cricket match centre running on a single Cloudfl
 | **Realtime Hub** | SQLite-backed Durable Object (`MatchRoom`) | Serialized `seq` generation, 3s alarm simulator, WS fan-out, and chat rate limiting |
 | **Database** | Cloudflare D1 (SQLite) | Persistent storage for `users`, `matches`, `balls`, `predictions`, and `chat_messages` |
 | **AI** | Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`) | Async ball commentary, chat moderation, and SQL-grounded Q&A phrasing |
-| **Auth** | Web Crypto API (PBKDF2-SHA256 + HS256 JWT) | Password hashing and stateless token verification with zero Node-only packages |
+| **Auth** | Web Crypto API (PBKDF2-SHA256 + HS256 JWT) | Password hashing and stateless token verification without Node-only dependencies |
 
 ---
 
 ## Architecture
 
 ```text
-+-------------------+      HTTPS /api/*      +------------------------+
-|  Browser Client   | ---------------------> |   Cloudflare Worker    |
-|   (React SPA)     | <====================> |         (Hono)         |
-+-------------------+   WSS /ws?matchId=...  +-----------+------------+
++-------------------+     HTTPS /api/*     +---------------------------+
+|  Browser Client   | -------------------> |     Cloudflare Worker     |
+|    (React SPA)    | <==================> |          (Hono)           |
++-------------------+  WSS /ws?matchId=... +-------------+-------------+
                                                          |
-                         +-------------------------------+-------------------------------+
-                         |                               |                               |
-                         v                               v                               v
-             +-----------------------+       +-----------------------+       +-----------------------+
-             |  MatchRoom Durable    | ----> |     Cloudflare D1     |       |      Workers AI       |
-             |  Object (3s Alarm)    |       |       (SQLite)        | < - - | (llama-3.1-8b-fast)   |
-             +-----------------------+       +-----------------------+       +-----------------------+
-                         |                                                               ^
-                         + - - - - - - - - ctx.waitUntil(AI commentary) - - - - - - - - -+
+                   +-------------------------------------+-------------------------------------+
+                   |                                     |                                     |
+                   v                                     v                                     v
+       +-----------------------+             +-----------------------+             +-----------------------+
+       |  MatchRoom Durable    | ----------> |     Cloudflare D1     |             |      Workers AI       |
+       |  Object (3s Alarm)    |             |       (SQLite)        | <---------- |  (llama-3.1-8b-fast)  |
+       +-----------------------+             +-----------------------+             +-----------------------+
+                   |                                                                           ^
+                   +------------------------ ctx.waitUntil(AI commentary) ---------------------+
 ```
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for sequence flows, database schema details, and scaling trade-offs.
@@ -181,14 +181,14 @@ npm run deploy
 | `POST /api/auth/login` | Public | Issue JWT (`200`, `401` invalid credentials) |
 | `GET /api/auth/me` | Bearer JWT | Return current user profile (`401` if unauthenticated) |
 | `GET /api/matches` | Public | List matches (wakes and returns always-live `demo` match) |
-| `GET /api/matches/:id/balls?since=` | Public | Fetch deliveries with `seq > since` in ascending order |
-| `GET /ws?matchId=&since=` | Public | Live WebSocket stream with `since=` catch-up replay |
+| `GET /api/matches/:id/balls?since=` | Public | List deliveries with `seq > since` in ascending order |
+| `GET /ws?matchId=&since=` | Public | Stream live match events with `since=` catch-up replay |
 | `POST /api/matches/:id/predictions` | Bearer JWT | Submit over prediction (`0-5`, `6-10`, `11+`; `409` locked/duplicate) |
-| `GET /api/matches/:id/predictions` | Bearer JWT | Fetch the current user's match predictions |
-| `GET /api/matches/:id/leaderboard` | Public | Ranked fan leaderboard by points and exact hits |
-| `GET /api/matches/:id/chat?limit=` | Public | Fetch recent approved chat messages |
-| `POST /api/matches/:id/chat` | Bearer JWT | Send chat message (`422` blocked, `429` rate limit) |
-| `POST /api/matches/:id/ask` | Public | SQL-grounded Q&A (`grounded: true/false`, `400` empty) |
+| `GET /api/matches/:id/predictions` | Bearer JWT | List the current user's match predictions |
+| `GET /api/matches/:id/leaderboard` | Public | Return ranked fan leaderboard by points and exact hits |
+| `GET /api/matches/:id/chat?limit=` | Public | List recent approved chat messages |
+| `POST /api/matches/:id/chat` | Bearer JWT | Publish chat message (`422` blocked, `429` rate limit) |
+| `POST /api/matches/:id/ask` | Public | Answer SQL-grounded match questions (`grounded: true/false`, `400` empty) |
 | `POST /api/matches/:id/simulate` | Admin JWT | Trigger an immediate delivery (`401`/`403` otherwise) |
 
 ---
