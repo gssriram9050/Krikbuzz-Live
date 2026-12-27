@@ -3,6 +3,7 @@
 	"name": "krikbuzz-live",
 	"main": "./src/worker/index.ts",
 	"compatibility_date": "2025-10-08",
+	"workers_dev": true,
 	"observability": {
 		"enabled": true
 	},
@@ -16,7 +17,7 @@
 		{
 			"binding": "DB",
 			"database_name": "krikbuzz-db",
-			"database_id": "00000000-0000-0000-0000-000000000000"
+			"database_id": "1b18bc47-49be-4a90-975a-60bc51f286f2"
 		}
 	],
 	"durable_objects": {
