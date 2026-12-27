@@ -1,121 +1,99 @@
+<p align="left">
+  <img src="./public/favicon.svg" alt="Krikbuzz Live logo" width="44" height="44" />
+</p>
+
 # Krikbuzz Live
 
-Real-time T20 cricket scoreboard, ball-by-ball commentary, over predictions, moderated fan chat, and SQL-grounded AI match Q&A — built **100% end-to-end on Cloudflare** (Workers + Hono, SQLite-backed Durable Objects, D1, Workers AI, and Workers Assets).
+Real-time T20 cricket scoreboard, ball-by-ball commentary, over predictions, moderated fan chat, and SQL-grounded AI match Q&A built end-to-end on Cloudflare.
 
-## Tech Stack
+[Live Demo](https://krikbuzz-live.gssriram.workers.dev) · [Architecture](./ARCHITECTURE.md) · `Cloudflare Workers` · `D1` · `Durable Objects` · `Workers AI`
 
-- **Frontend:** React 19 + Vite 7 + Tailwind CSS v4 (mobile-first, served on the same origin via Workers Assets)
-- **API:** Cloudflare Workers + Hono (TypeScript)
-- **Realtime & Simulator:** SQLite-backed Durable Object (`MatchRoom` via `new_sqlite_classes`) handling `/ws` fan-out, **buffer-then-flush** reconnect replay, and a 3-second looping `demo` match Alarm simulator
-- **Database:** Cloudflare D1 (SQLite) for `users`, `matches`, `balls`, `predictions`, and `chat_messages`
-- **Auth:** Web Crypto API (`crypto.subtle` PBKDF2-SHA256 + HS256 HMAC-JWT); zero Node-only packages
-- **AI:** Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct`) with deterministic fallbacks for local dev and outages
+## Live Demo
 
-## Feature Status (M1–M7)
+- **Production URL:** https://krikbuzz-live.gssriram.workers.dev
+- **Always-Live Match (`demo`):** A SQLite-backed `MatchRoom` Durable Object runs a 3-second alarm loop that generates deliveries, updates overs and run rates, auto-scores completed overs, and loops seamlessly across innings. Open the link above to watch live deliveries stream in without logging in.
 
-| Milestone | Feature | Status |
-| --- | --- | --- |
-| **M1** | Auth & Roles (`signup`, `login`, `me`, server-enforced `fan` / `admin`) | Verified |
-| **M2** | Sequenced Live Feed (`runs`, `wickets`, legal-ball `overs`, `run_rate`) | Verified |
-| **M3** | Realtime WebSocket fan-out (<1s across 50+ clients) + buffer-then-flush replay | Verified |
-| **M4** | Over Predictions (`0-5`, `6-10`, `11+`), lock-on-start, `UNIQUE`, auto-score (`10`/`3`/`0`), live leaderboard | Verified |
-| **M5** | Moderated Fan Chat (5 msgs / 10s → `429`, AI + keyword abuse filter → `422`) | Verified |
-| **M6a** | Non-blocking 1-line AI commentary (`ball` immediate, `ball_commentary` async patch + fallback) | Verified |
-| **M6b** | SQL-grounded "Ask the Match" (aggregates only; refuses out-of-scope questions) | Verified |
-| **M7** | Mobile-first accessible UI, loading/empty/error states, unit/contract/load tests, docs | Verified |
+## What It Does
 
-## API & WebSocket Contract
+- **Live Scoreboard & 6-Slot Over Tracker:** Shows team crests, `runs/wickets`, legal-ball `overs` (`WD` and `NB` do not increment legal balls), `CRR`, `This Over` runs, active batter/bowler, and a 6-slot visual over tracker.
+- **Sequenced WebSocket Fan-Out & Replay:** `MatchRoom` assigns monotonic `seq` numbers in D1 and fans out live deliveries over `/ws`. Reconnecting with `?since=<lastSeq>` replays missed balls in strict order using buffer-then-flush with zero gaps or duplicates.
+- **Over Predictions & Live Leaderboard:** Fans pick `0-5`, `6-10`, or `11+` runs for the next upcoming over before its first legal ball. Overs auto-score on the 6th legal ball (`10` exact, `3` adjacent, `0` otherwise) and broadcast leaderboard updates over WebSocket.
+- **Moderated Fan Chat:** Realtime chat with a 5 messages / 10 seconds sliding-window rate limit (`429` + `Retry-After` countdown) and pre-persistence abuse filtering (`422`) via Workers AI + keyword fallback.
+- **Non-Blocking AI Commentary:** Deliveries broadcast immediately with deterministic commentary, while Workers AI enriches the line asynchronously in `ctx.waitUntil` and patches the matching ball in place via `ball_commentary`.
+- **SQL-Grounded "Ask the Match":** Computes exact current-innings aggregates in D1 (top scorer, top bowler, run rate, boundaries, extras, recent over) and refuses out-of-scope questions (weather, salaries, future tournaments) before calling the LLM.
+- **Dark-Default / Light Theme & Custom Branding:** Defaults to a broadcast charcoal theme (`#0b0f14` / `#131922`) with a persisted Light mode toggle (`#f1f5f9` / `#fafbfc`), `Inter` + `JetBrains Mono` typography, and original SVG crests.
 
-- `GET /api/health` → `{ "status": "ok" }`
-- `POST /api/auth/signup` `{ email, password, name }` → `201 { token, user }` (forces `role: "fan"`)
-- `POST /api/auth/login` `{ email, password }` → `200 { token, user }`
-- `GET /api/auth/me` (Bearer JWT) → `200 { user }`
-- `GET /api/matches` → `{ matches }` (always includes live match id `demo`)
-- `GET /api/matches/:id/balls?since=<seq>` → `{ balls }` (strictly `seq > since`, ASC)
-- `WS /ws?matchId=<id>&since=<seq>` → JSON events (`"type": "ball"` with monotonic `"seq"`, `"ball_commentary"`, `"chat"`, `"leaderboard_update"`)
-- `POST /api/matches/:id/predictions` (Bearer JWT) `{ innings, over, bucket }` → `201` / `400` / `409`
-- `GET /api/matches/:id/predictions` (Bearer JWT) → user's predictions for the match
-- `GET /api/matches/:id/leaderboard` → `{ leaderboard }`
-- `GET /api/matches/:id/chat?limit=50` → `{ messages }`
-- `POST /api/matches/:id/chat` (Bearer JWT) `{ text }` → `201` / `422` (moderation) / `429` (rate limit)
-- `POST /api/matches/:id/ask` `{ question }` → `{ answer, grounded, stats_used }` (`400` on empty/long)
-- `POST /api/matches/:id/simulate` (admin JWT) → `201 { ball, match }` (`401` unauthenticated, `403` for `fan`)
+## Tech Stack & Workflow
 
-## Local Setup
+| Layer | Technology |
+| :--- | :--- |
+| Frontend | React 19, Vite 7, Tailwind CSS v4 (served via Workers Assets) |
+| API & Routing | Cloudflare Workers + Hono (TypeScript) |
+| Realtime Hub | SQLite-backed Durable Object (`MatchRoom`) + 3s Alarm loop |
+| Database | Cloudflare D1 (`users`, `matches`, `balls`, `predictions`, `chat_messages`) |
+| Auth | Web Crypto API (PBKDF2-SHA256 + HS256 JWT), zero Node-only deps |
+| AI | Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct`) + deterministic fallbacks |
 
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-2. **Configure local secret:**
-   Copy `.dev.vars.example` to `.dev.vars` and set a strong random `JWT_SECRET`:
-   ```bash
-   cp .dev.vars.example .dev.vars
-   # Example: JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))")
-   ```
-3. **Apply D1 schema locally:**
-   ```bash
-   npx wrangler d1 execute krikbuzz-db --local --file=src/worker/db/schema.sql
-   ```
-4. **Run locally:**
-   ```bash
-   npm run dev
-   ```
-   Or build and serve the production bundle locally with Wrangler:
-   ```bash
-   npm run build
-   npx wrangler dev --local --port 8787
-   ```
+```mermaid
+flowchart LR
+    Browser["Browser (React SPA)"] -->|HTTPS /api/*| Worker["Cloudflare Worker (Hono)"]
+    Browser <-->|WSS /ws?matchId=&since=| Worker
+    Worker -->|Stub & Upgrade| DO["MatchRoom Durable Object"]
+    Worker -->|Auth, Predictions, Chat, Ask SQL| D1[("Cloudflare D1")]
+    DO -->|Persist Balls, Score Overs, Chat| D1
+    Worker -->|Moderation & Ask Phrasing| AI["Workers AI"]
+    DO -.->|waitUntil Async Commentary| AI
+```
 
-## Test Accounts (Fan & Admin)
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the data model, buffer-then-flush replay invariants, and 100k-fan scaling trade-offs.
 
-- **Fan account:** Self-register in the UI (**Sign in → Sign up**) or via `POST /api/auth/signup`. Self-signup always assigns `role: "fan"`.
-- **Admin account:** Promote an existing signed-up user directly in D1 (no weak default password is ever shipped):
+## Quick Local Setup
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars
+# Set a random local JWT_SECRET inside .dev.vars
+
+npx wrangler d1 execute krikbuzz-db --local --file=src/worker/db/schema.sql
+npm run build
+npx wrangler dev --local --port 8787
+```
+
+Open `http://localhost:8787` in your browser.
+
+### Test Suites
+
+```bash
+npm run lint          # ESLint check
+npm run test:unit     # Unit tests (cricket math, scoring, locks, moderation, crypto, intent)
+npm run test:contract # HTTP API contract suite (uses BASE_URL, defaults to http://127.0.0.1:8787)
+npm run test:ws       # 50-client concurrent WS latency + reconnect replay test
+```
+
+## Test Logins & Feature Status
+
+- **Fan Account:** Click **Sign Up** in the top header (or `POST /api/auth/signup`) to register immediately. Self-signup always assigns `role: "fan"`.
+- **Admin Role (Optional):** Promote a registered user directly in D1 to unlock the header **Next Ball** button (`POST /api/matches/:id/simulate`):
   ```bash
   npx wrangler d1 execute krikbuzz-db --local \
     --command="UPDATE users SET role = 'admin' WHERE email = 'you@example.com';"
   ```
-  Log out and back in to receive a JWT carrying `role: "admin"`, unlocking `POST /api/matches/:id/simulate` and the **Next Ball** button in the header.
 
-## Testing & Verification
-
-```bash
-npm run lint              # ESLint check
-npm run build             # TypeScript project build + Vite client/worker build
-npm run test:unit         # Pure unit tests (cricket math, scoring, locks, moderation, crypto, intent)
-npm run test:contract     # Full HTTP API contract tests (supports BASE_URL=...)
-npm run test:ws           # 50-client concurrent WS fan-out latency + reconnect replay test
-```
-
-Example targeting a remote deployment:
-```bash
-BASE_URL=https://krikbuzz-live.<your-subdomain>.workers.dev npm run test:contract
-BASE_URL=https://krikbuzz-live.<your-subdomain>.workers.dev ADMIN_TOKEN=<jwt> npm run test:ws
-```
-
-## Production Deployment (Cloudflare)
-
-1. Create the D1 database and update `database_id` in `wrangler.jsonc`:
-   ```bash
-   npx wrangler d1 create krikbuzz-db
-   ```
-2. Apply schema to remote D1:
-   ```bash
-   npx wrangler d1 execute krikbuzz-db --remote --file=src/worker/db/schema.sql
-   ```
-3. Set the production JWT secret:
-   ```bash
-   npx wrangler secret put JWT_SECRET
-   ```
-4. Build and deploy:
-   ```bash
-   npm run build && npx wrangler deploy
-   ```
+| Milestone | Scope | Status |
+| :--- | :--- | :--- |
+| **M1** | Edge-native Cloudflare stack, Web Crypto PBKDF2 + HS256 JWT, RBAC | Done |
+| **M2** | Auth flows (`signup`, `login`, `me`), `401`/`403`/`409` enforcement | Done |
+| **M3** | 3s `MatchRoom` simulator, legal-ball overs, WS fan-out & `since=` replay | Done |
+| **M4** | Over predictions (`0-5`, `6-10`, `11+`), lock-on-start, auto-scoring, leaderboard | Done |
+| **M5** | Moderated fan chat (`422` block without saving, `429` 5 msgs / 10s limit) | Done |
+| **M6** | Non-blocking AI commentary patches + SQL-grounded Ask the Match with refusals | Done |
+| **M7** | Responsive Dark/Light UI, unit/contract/50-client WS tests, documentation | Done |
 
 ## AI Usage Log
 
-- **Development assistance:** Scaffolded and implemented iteratively across Phases 1–5 with Antigravity (Gemini), with every route, D1 query, WebSocket reconnect invariant, and test run verified locally against Wrangler.
-- **Runtime AI (Cloudflare Workers AI `@cf/meta/llama-3.1-8b-instruct`):**
-  1. **Chat moderation** (`src/worker/lib/moderation.ts`): short-timeout JSON classifier paired with a deterministic keyword fallback.
-  2. **Non-blocking ball commentary** (`src/worker/lib/aiCommentary.ts`): runs asynchronously via `ctx.waitUntil` after the ball is broadcast; only receives that single delivery's fields.
-  3. **Ask the Match** (`src/worker/lib/askMatch.ts`): answers strictly from SQL-computed aggregates with out-of-scope refusal before calling the LLM and a deterministic SQL fallback when Workers AI is unavailable.
+| Area | How AI Was Used |
+| :--- | :--- |
+| **Development** | Built and audited iteratively with Antigravity (Gemini), with every API route, D1 query, WebSocket replay invariant, and UI state verified against live Wrangler runs and automated tests. |
+| **Runtime Commentary** | Workers AI (`@cf/meta/llama-3.1-8b-instruct`) generates a 1-line description from a single delivery's JSON in `ctx.waitUntil` (`src/worker/lib/aiCommentary.ts`), keeping deterministic fallback text if AI is slow or unavailable. |
+| **Runtime Moderation** | Workers AI classifies chat text for abuse alongside a fast keyword filter (`src/worker/lib/moderation.ts`) before any message is written to D1. |
+| **Runtime Ask the Match** | D1 computes exact current-innings aggregates and blocks out-of-scope topics first (`src/worker/lib/askMatch.ts`); Workers AI only phrases answers from `SQL_AGGREGATES` JSON, with a deterministic SQL fallback. |
