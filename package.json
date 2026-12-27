@@ -40,11 +40,11 @@
 		"build": "tsc -b && vite build",
 		"cf-typegen": "wrangler types",
 		"check": "tsc && vite build && wrangler deploy --dry-run",
-		"deploy": "wrangler deploy",
+		"deploy": "npm run build && wrangler deploy",
 		"dev": "vite",
 		"lint": "eslint .",
 		"preview": "npm run build && vite preview",
-		"test:unit": "npx esbuild tests/unit.test.ts --bundle --platform=node --format=esm --outfile=/tmp/krikbuzz-unit.test.mjs && node --test /tmp/krikbuzz-unit.test.mjs",
+		"test:unit": "npx esbuild tests/unit.test.ts --bundle --platform=node --format=esm --outfile=.wrangler/tmp/krikbuzz-unit.test.mjs && node --test .wrangler/tmp/krikbuzz-unit.test.mjs",
 		"test:contract": "node --test tests/contract.test.mjs",
 		"test:ws": "node tests/load-ws.mjs"
 	},
