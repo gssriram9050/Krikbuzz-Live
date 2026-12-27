@@ -1,0 +1,3 @@
+# Copy to .dev.vars for local Wrangler development.
+# In production, set JWT_SECRET with: npx wrangler secret put JWT_SECRET
+JWT_SECRET=replace-with-a-random-32-byte-secret
