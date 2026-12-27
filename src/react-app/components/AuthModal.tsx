@@ -2,13 +2,13 @@ import { type FormEvent, useEffect, useState } from "react";
 import type { AuthState } from "../types";
 
 interface AuthModalProps {
-	open: boolean;
+	initialMode?: "login" | "signup";
 	onClose: () => void;
 	onSuccess: (auth: AuthState) => void;
 }
 
-export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
-	const [mode, setMode] = useState<"login" | "signup">("login");
+export function AuthModal({ initialMode = "login", onClose, onSuccess }: AuthModalProps) {
+	const [mode, setMode] = useState<"login" | "signup">(initialMode);
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
@@ -16,15 +16,12 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
-		if (!open) return;
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === "Escape") onClose();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [open, onClose]);
-
-	if (!open) return null;
+	}, [onClose]);
 
 	const handleSubmit = async (e: FormEvent) => {
 		e.preventDefault();
@@ -64,27 +61,27 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="auth-modal-title"
-			className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+			className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4 dark:bg-black/70"
 			onClick={(e) => {
 				if (e.target === e.currentTarget) onClose();
 			}}
 		>
-			<div className="w-full max-w-md rounded-t-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl sm:rounded-2xl sm:p-6">
+			<div className="w-full max-w-md rounded-t-2xl border border-[var(--kb-border)] bg-[var(--kb-surface)] p-5 shadow-2xl sm:rounded-2xl sm:p-6">
 				<div className="flex items-center justify-between gap-4">
-					<h2 id="auth-modal-title" className="text-lg font-bold text-white">
+					<h2 id="auth-modal-title" className="text-lg font-bold text-slate-900 dark:text-slate-50">
 						{mode === "login" ? "Sign in to Krikbuzz Live" : "Create your fan account"}
 					</h2>
 					<button
 						type="button"
 						onClick={onClose}
 						aria-label="Close dialog"
-						className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+						className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white dark:focus:ring-emerald-400"
 					>
 						✕
 					</button>
 				</div>
 
-				<div className="mt-4 grid grid-cols-2 rounded-xl bg-slate-950 p-1">
+				<div className="mt-4 grid grid-cols-2 rounded-xl border border-[var(--kb-border-subtle)] bg-[var(--kb-surface-muted)] p-1">
 					<button
 						type="button"
 						onClick={() => {
@@ -93,8 +90,8 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 						}}
 						className={`rounded-lg py-1.5 text-sm font-medium transition ${
 							mode === "login"
-								? "bg-slate-800 text-white shadow"
-								: "text-slate-400 hover:text-slate-200"
+								? "bg-[var(--kb-surface)] text-slate-900 shadow-sm dark:bg-white/10 dark:text-white"
+								: "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
 						}`}
 					>
 						Log in
@@ -107,8 +104,8 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 						}}
 						className={`rounded-lg py-1.5 text-sm font-medium transition ${
 							mode === "signup"
-								? "bg-slate-800 text-white shadow"
-								: "text-slate-400 hover:text-slate-200"
+								? "bg-[var(--kb-surface)] text-slate-900 shadow-sm dark:bg-white/10 dark:text-white"
+								: "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
 						}`}
 					>
 						Sign up
@@ -118,7 +115,10 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 				<form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
 					{mode === "signup" && (
 						<div>
-							<label htmlFor="auth-name" className="mb-1 block text-xs font-medium text-slate-300">
+							<label
+								htmlFor="auth-name"
+								className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+							>
 								Display name
 							</label>
 							<input
@@ -129,13 +129,16 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 								value={name}
 								onChange={(e) => setName(e.target.value)}
 								placeholder="Aarav Sharma"
-								className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/30"
+								className="w-full rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:bg-[var(--kb-surface)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 dark:text-white dark:placeholder-slate-500 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/30"
 							/>
 						</div>
 					)}
 
 					<div>
-						<label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-slate-300">
+						<label
+							htmlFor="auth-email"
+							className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+						>
 							Email
 						</label>
 						<input
@@ -146,12 +149,15 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 							value={email}
 							onChange={(e) => setEmail(e.target.value)}
 							placeholder="fan@krikbuzz.live"
-							className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/30"
+							className="w-full rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:bg-[var(--kb-surface)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 dark:text-white dark:placeholder-slate-500 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/30"
 						/>
 					</div>
 
 					<div>
-						<label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-slate-300">
+						<label
+							htmlFor="auth-password"
+							className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+						>
 							Password
 						</label>
 						<input
@@ -163,12 +169,15 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 							value={password}
 							onChange={(e) => setPassword(e.target.value)}
 							placeholder={mode === "signup" ? "At least 8 characters" : "••••••••"}
-							className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/30"
+							className="w-full rounded-xl border border-[var(--kb-border)] bg-[var(--kb-surface-muted)] px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:bg-[var(--kb-surface)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 dark:text-white dark:placeholder-slate-500 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/30"
 						/>
 					</div>
 
 					{error && (
-						<p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+						<p
+							role="alert"
+							className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300"
+						>
 							{error}
 						</p>
 					)}
@@ -176,7 +185,7 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 					<button
 						type="submit"
 						disabled={submitting}
-						className="w-full rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-60"
+						className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 dark:focus:ring-emerald-400"
 					>
 						{submitting ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
 					</button>
