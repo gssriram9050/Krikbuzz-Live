@@ -6,6 +6,7 @@ import type {
 	PredictionBucket,
 	ScoredOverSummary,
 } from "../types";
+import { LockIcon } from "./Icons";
 
 interface PredictionsPanelProps {
 	match: Match | null;
@@ -54,13 +55,24 @@ export function PredictionsPanel({
 		void loadPredictions();
 	}, [loadPredictions, lastScoredOver?.over, lastScoredOver?.innings]);
 
+	const nextOpenOver =
+		match ? (match.legal_balls === 0 ? 0 : Math.floor((match.legal_balls - 1) / 6) + 1) : 0;
+	const targetInnings = match
+		? nextOpenOver >= 20
+			? match.innings === 1
+				? 2
+				: 1
+			: match.innings
+		: 1;
+	const targetOver = nextOpenOver >= 20 ? 0 : nextOpenOver;
+
+	useEffect(() => {
+		setFeedback(null);
+	}, [auth?.user.id, match?.id, targetInnings, targetOver]);
+
 	if (!match) return null;
 
 	// An over is locked as soon as its first legal ball is bowled (legal_balls > over * 6).
-	const nextOpenOver =
-		match.legal_balls === 0 ? 0 : Math.floor((match.legal_balls - 1) / 6) + 1;
-	const targetInnings = nextOpenOver >= 20 ? (match.innings === 1 ? 2 : 1) : match.innings;
-	const targetOver = nextOpenOver >= 20 ? 0 : nextOpenOver;
 	const currentOverInProgress =
 		match.legal_balls > 0 && match.legal_balls % 6 !== 0
 			? Math.floor((match.legal_balls - 1) / 6)
@@ -113,45 +125,49 @@ export function PredictionsPanel({
 	return (
 		<section
 			aria-label="Over predictions"
-			className="rounded-2xl border border-slate-800/90 bg-slate-900/80 shadow-xl"
+			className="rounded-2xl border border-[var(--kb-border)] bg-[var(--kb-surface)] shadow-sm dark:shadow-lg"
 		>
-			<div className="flex items-center justify-between gap-2 border-b border-slate-800/80 px-4 py-3">
+			<div className="flex items-center justify-between gap-2 border-b border-[var(--kb-border-subtle)] px-4 py-3">
 				<div>
-					<h2 className="text-sm font-semibold tracking-tight text-white">Predict Next Over</h2>
-					<p className="text-[11px] text-slate-400">
+					<h2 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+						Predict Next Over
+					</h2>
+					<p className="text-[11px] text-slate-500 dark:text-slate-400">
 						10 pts exact • 3 pts adjacent
 					</p>
 				</div>
-				<span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-inset ring-emerald-400/30">
-					Inn {targetInnings} • Over {targetOver + 1}
+				<span className="font-mono tabular-nums rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30">
+					Inn {targetInnings} • Ov {targetOver + 1}
 				</span>
 			</div>
 
 			<div className="space-y-3 p-4">
 				{currentOverInProgress !== null && (
-					<div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-[11px] text-slate-300">
-						<span>
-							Over {currentOverInProgress + 1} is{" "}
-							<strong className="text-amber-300">locked</strong> (in progress)
+					<div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+						<span className="inline-flex items-center gap-1.5">
+							<LockIcon className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+							<span>
+								Over {currentOverInProgress + 1} is{" "}
+								<strong className="text-amber-700 dark:text-amber-300">locked</strong> (in progress)
+							</span>
 						</span>
 						{ballsUntilLock !== null && (
-							<span className="tabular-nums text-slate-400">
-								Over {targetOver + 1} locks in {ballsUntilLock}{" "}
-								{ballsUntilLock === 1 ? "ball" : "balls"}
+							<span className="font-mono tabular-nums">
+								Ov {targetOver + 1} locks in {ballsUntilLock}b
 							</span>
 						)}
 					</div>
 				)}
 
 				{existingForTarget ? (
-					<div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
-						<p className="font-semibold text-emerald-200">
+					<div className="rounded-xl bg-emerald-500/10 px-3.5 py-3 text-xs">
+						<p className="font-semibold text-emerald-900 dark:text-emerald-200">
 							Pick submitted for Over {targetOver + 1}:{" "}
-							<span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-bold text-white">
+							<span className="font-mono tabular-nums rounded bg-emerald-600 px-1.5 py-0.5 font-bold text-white dark:bg-emerald-500/25">
 								{existingForTarget.bucket} runs
 							</span>
 						</p>
-						<p className="mt-1 text-emerald-300/80">
+						<p className="mt-1 text-emerald-800 dark:text-emerald-300/80">
 							Points awarded automatically after the 6th legal ball of Over {targetOver + 1}.
 						</p>
 					</div>
@@ -167,14 +183,18 @@ export function PredictionsPanel({
 										role="radio"
 										aria-checked={active}
 										onClick={() => setSelectedBucket(b.value)}
-										className={`rounded-xl border px-2.5 py-2.5 text-center transition focus:outline-none focus:ring-2 focus:ring-emerald-400 ${
+										className={`rounded-xl border px-2.5 py-2.5 text-center transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 ${
 											active
-												? "border-emerald-400 bg-emerald-500/15 text-white"
-												: "border-slate-700/90 bg-slate-950/60 text-slate-300 hover:border-slate-600"
+												? "border-emerald-500 bg-emerald-500/10 text-emerald-950 dark:border-emerald-400 dark:bg-emerald-500/15 dark:text-white"
+												: "border-[var(--kb-border)] bg-[var(--kb-surface-muted)] text-slate-700 hover:border-slate-400/70 dark:text-slate-300 dark:hover:border-white/25"
 										}`}
 									>
-										<span className="block text-sm font-extrabold tabular-nums">{b.label}</span>
-										<span className="mt-0.5 block text-[10px] text-slate-400">{b.desc}</span>
+										<span className="font-mono block text-sm font-extrabold tabular-nums">
+											{b.label}
+										</span>
+										<span className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-400">
+											{b.desc}
+										</span>
 									</button>
 								);
 							})}
@@ -184,7 +204,7 @@ export function PredictionsPanel({
 							type="button"
 							onClick={handleSubmit}
 							disabled={submitting}
-							className="w-full rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-60"
+							className="w-full rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 dark:focus:ring-emerald-400"
 						>
 							{!auth
 								? "Sign in to lock prediction"
@@ -200,8 +220,8 @@ export function PredictionsPanel({
 						role={feedback.kind === "err" ? "alert" : "status"}
 						className={`rounded-lg px-3 py-2 text-xs ${
 							feedback.kind === "ok"
-								? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-								: "border border-rose-500/40 bg-rose-500/10 text-rose-200"
+								? "bg-emerald-500/10 text-emerald-900 dark:text-emerald-200"
+								: "bg-rose-500/10 text-rose-800 dark:text-rose-200"
 						}`}
 					>
 						{feedback.text}
@@ -209,32 +229,34 @@ export function PredictionsPanel({
 				)}
 
 				{auth && predictions.length > 0 && (
-					<div className="border-t border-slate-800/80 pt-3">
-						<p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+					<div className="border-t border-[var(--kb-border-subtle)] pt-3">
+						<p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
 							Your Picks
 						</p>
-						<ul className="space-y-1.5">
+						<ul className="divide-y divide-[var(--kb-border-subtle)]">
 							{predictions.slice(0, 5).map((p) => (
 								<li
 									key={p.id}
-									className="flex items-center justify-between rounded-lg bg-slate-950/60 px-2.5 py-1.5 text-xs"
+									className="flex items-center justify-between py-2 text-xs first:pt-1 last:pb-0"
 								>
-									<span className="text-slate-300">
+									<span className="text-slate-700 dark:text-slate-300">
 										Inn {p.innings} • Ov {p.over_num + 1}{" "}
-										<span className="ml-1 rounded bg-slate-800 px-1.5 py-0.5 font-semibold text-white">
+										<span className="font-mono ml-1 rounded bg-[var(--kb-surface-muted)] px-1.5 py-0.5 font-semibold text-slate-900 dark:text-white">
 											{p.bucket}
 										</span>
 									</span>
 									{p.points === null ? (
-										<span className="text-[11px] font-medium text-amber-300">Pending</span>
+										<span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+											Pending
+										</span>
 									) : (
 										<span
-											className={`tabular-nums rounded px-1.5 py-0.5 text-[11px] font-bold ${
+											className={`font-mono tabular-nums rounded px-1.5 py-0.5 text-[11px] font-bold ${
 												p.points === 10
-													? "bg-emerald-500/20 text-emerald-300"
+													? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
 													: p.points === 3
-														? "bg-sky-500/20 text-sky-300"
-														: "bg-slate-800 text-slate-400"
+														? "bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300"
+														: "bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-400"
 											}`}
 										>
 											+{p.points} pts
