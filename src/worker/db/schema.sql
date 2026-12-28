@@ -61,8 +61,8 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_balls_match_seq
-	ON balls (match_id, seq);
+-- UNIQUE (match_id, seq) already creates an implicit B-tree index on (match_id, seq).
+DROP INDEX IF EXISTS idx_balls_match_seq;
 
 CREATE INDEX IF NOT EXISTS idx_balls_match_innings_over
 	ON balls (match_id, innings, over_num);

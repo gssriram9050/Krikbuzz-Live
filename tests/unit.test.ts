@@ -7,6 +7,7 @@ import {
 	bucketForRuns,
 	isOverLocked,
 	isValidBucket,
+	scoreCompletedOver,
 	scorePrediction,
 } from "../src/worker/lib/predictions";
 import { computeRunRate, formatOvers, generateNextDelivery } from "../src/worker/lib/simulator";
@@ -114,6 +115,29 @@ describe("predictions rules", () => {
 		assert.equal(isOverLocked(1, 7, 1, 1), true);
 		assert.equal(isOverLocked(2, 0, 1, 19), true);
 		assert.equal(isOverLocked(1, 100, 2, 0), false);
+	});
+
+	it("skips balls and leaderboard queries in scoreCompletedOver when no pending predictions exist", async () => {
+		const queries: string[] = [];
+		const mockDb = {
+			prepare(sql: string) {
+				queries.push(sql.trim());
+				return {
+					bind() {
+						return {
+							async all() {
+								return { results: [] };
+							},
+						};
+					},
+				};
+			},
+		} as unknown as D1Database;
+
+		const res = await scoreCompletedOver(mockDb, "demo", 1, 0, 6);
+		assert.equal(res, null);
+		assert.equal(queries.length, 1);
+		assert.match(queries[0], /FROM predictions/i);
 	});
 });
 

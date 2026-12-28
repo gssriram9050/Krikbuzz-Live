@@ -84,6 +84,21 @@ export async function scoreCompletedOver(
 	overNum: number,
 	upToSeq: number,
 ): Promise<{ summary: ScoredOverSummary; leaderboard: LeaderboardEntry[] } | null> {
+	// Fast-path: skip balls + leaderboard queries when no pending predictions exist for this over.
+	const { results: pending } = await db
+		.prepare(
+			`SELECT id, match_id, user_id, innings, over_num, bucket, points, created_at
+			 FROM predictions
+			 WHERE match_id = ?1 AND innings = ?2 AND over_num = ?3 AND points IS NULL`,
+		)
+		.bind(matchId, innings, overNum)
+		.all<PredictionRow>();
+
+	const rowsToScore = pending ?? [];
+	if (rowsToScore.length === 0) {
+		return null;
+	}
+
 	const { results: recentBalls } = await db
 		.prepare(
 			`SELECT seq, runs, is_legal
@@ -113,24 +128,12 @@ export async function scoreCompletedOver(
 
 	const actualBucket = bucketForRuns(totalRuns);
 
-	const { results: pending } = await db
-		.prepare(
-			`SELECT id, match_id, user_id, innings, over_num, bucket, points, created_at
-			 FROM predictions
-			 WHERE match_id = ?1 AND innings = ?2 AND over_num = ?3 AND points IS NULL`,
-		)
-		.bind(matchId, innings, overNum)
-		.all<PredictionRow>();
-
-	const rowsToScore = pending ?? [];
-	if (rowsToScore.length > 0) {
-		const statements = rowsToScore.map((row) =>
-			db
-				.prepare("UPDATE predictions SET points = ?1 WHERE id = ?2 AND points IS NULL")
-				.bind(scorePrediction(row.bucket, actualBucket), row.id),
-		);
-		await db.batch(statements);
-	}
+	const statements = rowsToScore.map((row) =>
+		db
+			.prepare("UPDATE predictions SET points = ?1 WHERE id = ?2 AND points IS NULL")
+			.bind(scorePrediction(row.bucket, actualBucket), row.id),
+	);
+	await db.batch(statements);
 
 	const leaderboard = await getMatchLeaderboard(db, matchId);
 	return {
